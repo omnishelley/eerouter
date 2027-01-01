@@ -1,0 +1,8 @@
+.git
+reference
+web/node_modules
+web/dist
+backend/bin
+*.log
+*.test
+coverage.out

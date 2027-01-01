@@ -1,0 +1,74 @@
+# eeRouter 配置示例
+# 复制为 config.yaml 后按实际环境修改。修改后重启后端进程生效。
+# 支持环境变量覆盖（可选）：EEROUTER_MODE / EEROUTER_SQLITE_PATH / EEROUTER_MYSQL_HOST /
+# EEROUTER_MYSQL_PORT / EEROUTER_MYSQL_USER / EEROUTER_MYSQL_PASSWORD / EEROUTER_MYSQL_DATABASE /
+# EEROUTER_REDIS_HOST / EEROUTER_REDIS_PORT / EEROUTER_REDIS_PASSWORD / EEROUTER_REDIS_DB /
+# EEROUTER_LISTEN / EEROUTER_ADMIN_USERNAME / EEROUTER_ADMIN_PASSWORD / EEROUTER_PUBLIC_BASE_URL
+
+# 运行模式：
+#   standard：MySQL + Redis，支持请求/响应缓存记录与多实例共享运行态（默认）
+#   lite    ：本地 SQLite 文件，无需 MySQL / Redis，不提供缓存记录功能；
+#             管理员会话与路由运行态（轮询游标、延迟、冷却）保存在进程内存，重启后重置
+mode: "standard"
+
+# lite 模式使用的本地 SQLite 数据库文件（目录不存在时自动创建）
+sqlite:
+  path: "./eerouter.db"
+
+server:
+  # 管理端 + 网关监听地址
+  listen: ":8011"
+  # 虚拟账户展示与使用的对外地址。填 "auto" 时根据请求的 Host 自动生成；
+  # 生产环境 / 反向代理后建议填写固定地址，例如 "https://router.example.com"。
+  public_base_url: "auto"
+  # 前端构建产物目录（相对启动目录）
+  dist_dir: "./web/dist"
+  # 统计按天聚合时使用的时区偏移（小时），默认东八区
+  stats_utc_offset_hours: 8
+  # 服务启动时是否信任反向代理的 X-Forwarded-Proto / X-Forwarded-Host
+  trust_proxy_headers: false
+
+admin:
+  username: "admin"
+  # 首次部署请修改为强密码
+  password: "change-me"
+  session_ttl_hours: 24
+
+mysql:
+  # 仅 standard 模式使用（lite 模式忽略此段）
+  # 本地开发可用 docker-compose 中的 mysql 服务，主机填 "127.0.0.1"，密码填 "eerouter"；
+  # 在容器内运行时主机填 "mysql"
+  host: "127.0.0.1"
+  port: 3306
+  user: "root"
+  password: "change-me"
+  # 系统使用 eerouter 库；首次启动会自动创建
+  database: "eerouter"
+  max_open_conns: 50
+  max_idle_conns: 10
+  conn_max_lifetime_minutes: 30
+
+redis:
+  # 仅 standard 模式使用（lite 模式忽略此段，无 Redis 依赖）
+  host: "127.0.0.1"
+  port: 6379
+  password: "change-me"
+  db: 0
+  # 所有 key 的统一前缀，避免与其他应用冲突
+  key_prefix: "eerouter:"
+
+gateway:
+  # 等待真实模型返回响应头的超时（秒），流式请求的首包也受此约束
+  response_header_timeout_seconds: 120
+  # 非流式请求的整体超时（秒）；流式请求在收到响应头后不设总时长上限
+  upstream_timeout_seconds: 600
+  # 上游返回 429 / 5xx / 鉴权失败等可故障转移错误后，该映射的冷却时间（秒）
+  cooldown_seconds: 30
+  # 客户端请求体大小上限（字节），默认 20MB
+  max_request_body_bytes: 20971520
+  # 读取上游错误响应体的上限（字节），默认 1MB
+  max_upstream_error_bytes: 1048576
+  # 延迟 EWMA 平滑系数（0-1），用于 least_latency 策略
+  latency_ewma_alpha: 0.3
+  # 客户端未提供 anthropic-version 时补充的默认版本
+  default_anthropic_version: "2023-06-01"

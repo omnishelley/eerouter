@@ -1,0 +1,55 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: eerouter
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - eerouter-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-peerouter"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "eerouter"]
+    volumes:
+      - eerouter-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "eerouter", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  eerouter:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8011:8011"
+    environment:
+      EEROUTER_LISTEN: ":8011"
+      EEROUTER_PUBLIC_BASE_URL: "auto"
+      EEROUTER_ADMIN_USERNAME: "admin"
+      EEROUTER_ADMIN_PASSWORD: "eerouter123"
+      EEROUTER_MYSQL_HOST: "mysql"
+      EEROUTER_MYSQL_PORT: "3306"
+      EEROUTER_MYSQL_USER: "root"
+      EEROUTER_MYSQL_PASSWORD: "eerouter"
+      EEROUTER_MYSQL_DATABASE: "eerouter"
+      EEROUTER_REDIS_HOST: "redis"
+      EEROUTER_REDIS_PORT: "6379"
+      EEROUTER_REDIS_PASSWORD: "eerouter"
+      EEROUTER_REDIS_DB: "0"
+
+volumes:
+  eerouter-mysql:
+  eerouter-redis:
