@@ -229,7 +229,7 @@ L'interface est adaptative (responsive) : la barre latérale se replie en un tir
 Prérequis : Docker et Docker Compose v2.
 
 ```bash
-git clone https://github.com/<your-org>/eerouter.git
+git clone https://github.com/omnishelley/eerouter.git
 cd eerouter
 docker compose up -d --build
 ```
@@ -285,6 +285,7 @@ Ou étape par étape :
 cd web && npm install && npm run build && cd ..
 cd backend && go build -o bin/eerouter ./cmd/eerouter && cd ..
 ./backend/bin/eerouter -config config.yaml
+# Ou exécuter en arrière-plan avec nohup : nohup ./backend/bin/eerouter -config config.yaml > eerouter.log 2>&1 & echo $! > eerouter.pid
 ```
 
 Ouvrez <http://localhost:8011> et connectez-vous avec le compte administrateur défini dans `config.yaml`.

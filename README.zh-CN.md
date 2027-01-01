@@ -213,7 +213,7 @@ eeRouter 是一个可自托管的企业级 AI 路由网关与管理控制台，�
 前置条件：Docker 与 Docker Compose v2。
 
 ```bash
-git clone https://github.com/<your-org>/eerouter.git
+git clone https://github.com/omnishelley/eerouter.git
 cd eerouter
 docker compose up -d --build
 ```
@@ -269,6 +269,7 @@ make run       # 启动服务（:8011）
 cd web && npm install && npm run build && cd ..
 cd backend && go build -o bin/eerouter ./cmd/eerouter && cd ..
 ./backend/bin/eerouter -config config.yaml
+# 或使用 nohup 后台运行：nohup ./backend/bin/eerouter -config config.yaml > eerouter.log 2>&1 & echo $! > eerouter.pid
 ```
 
 启动后访问 <http://localhost:8011>，使用 `config.yaml` 中 `admin` 节点的账号密码登录。

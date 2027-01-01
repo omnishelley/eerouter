@@ -229,7 +229,7 @@ UI는 반응형이며(좁은 화면에서는 사이드바가 드로어로 접히
 요구 사항: Docker 및 Docker Compose v2.
 
 ```bash
-git clone https://github.com/<your-org>/eerouter.git
+git clone https://github.com/omnishelley/eerouter.git
 cd eerouter
 docker compose up -d --build
 ```
@@ -285,6 +285,7 @@ make run       # :8011에서 서버 시작
 cd web && npm install && npm run build && cd ..
 cd backend && go build -o bin/eerouter ./cmd/eerouter && cd ..
 ./backend/bin/eerouter -config config.yaml
+# 또는 nohup으로 백그라운드 실행: nohup ./backend/bin/eerouter -config config.yaml > eerouter.log 2>&1 & echo $! > eerouter.pid
 ```
 
 <http://localhost:8011>을 열고 `config.yaml`의 관리자 계정으로 로그인합니다.

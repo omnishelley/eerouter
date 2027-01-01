@@ -229,7 +229,7 @@ UI はレスポンシブで（狭い画面ではサイドバーがドロワー�
 要件: Docker と Docker Compose v2。
 
 ```bash
-git clone https://github.com/<your-org>/eerouter.git
+git clone https://github.com/omnishelley/eerouter.git
 cd eerouter
 docker compose up -d --build
 ```
@@ -285,6 +285,7 @@ make run       # start the server on :8011
 cd web && npm install && npm run build && cd ..
 cd backend && go build -o bin/eerouter ./cmd/eerouter && cd ..
 ./backend/bin/eerouter -config config.yaml
+# または nohup でバックグラウンド実行: nohup ./backend/bin/eerouter -config config.yaml > eerouter.log 2>&1 & echo $! > eerouter.pid
 ```
 
 <http://localhost:8011> を開き、`config.yaml` の管理者アカウントでサインインします。

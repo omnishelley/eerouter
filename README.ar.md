@@ -229,7 +229,7 @@
 المتطلبات: Docker وDocker Compose v2.
 
 ```bash
-git clone https://github.com/<your-org>/eerouter.git
+git clone https://github.com/omnishelley/eerouter.git
 cd eerouter
 docker compose up -d --build
 ```
@@ -285,6 +285,7 @@ make run       # بدء الخادم على :8011
 cd web && npm install && npm run build && cd ..
 cd backend && go build -o bin/eerouter ./cmd/eerouter && cd ..
 ./backend/bin/eerouter -config config.yaml
+# أو التشغيل في الخلفية باستخدام nohup: nohup ./backend/bin/eerouter -config config.yaml > eerouter.log 2>&1 & echo $! > eerouter.pid
 ```
 
 افتح <http://localhost:8011> وسجّل الدخول بحساب المسؤول من `config.yaml`.
