@@ -224,6 +224,25 @@ The UI is responsive (sidebar collapses to a drawer on narrow screens, horizonta
 
 ## Quick Start
 
+### Option 0 — Download and run (recommended for a quick trial)
+
+No Go, Node.js, MySQL, or Redis required: download the package for your platform, extract it, and run the launcher. The first start opens the setup wizard (defaults to lite mode with a local SQLite file) and then launches the browser automatically.
+
+**One-line install (Linux / macOS):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/omnishelley/eerouter/main/scripts/install.sh | sh
+cd ~/.local/share/eerouter && ./start.sh
+```
+
+**Manual download**: get `eerouter-<version>-<os>-<arch>.tar.gz` (Linux/macOS) or `.zip` (Windows) from [GitHub Releases](https://github.com/omnishelley/eerouter/releases/latest):
+
+- **Linux / macOS**: extract and run `./start.sh` (if it is not executable, run `chmod +x start.sh eerouter` first).
+- **Windows**: extract and double-click `start.bat`.
+- **macOS "cannot verify the developer" warning**: run `xattr -d com.apple.quarantine ./eerouter` and retry (installs via the script above are not quarantined).
+
+> Lite mode has no request/response cache records and supports a single instance only; use Docker Compose below (standard mode) or the prebuilt image `ghcr.io/omnishelley/eerouter:latest` for production. Checksums are published as `checksums.txt` in each Release.
+
 ### Option A — Docker Compose (recommended)
 
 Requirements: Docker and Docker Compose v2.
@@ -246,7 +265,7 @@ Requirements:
 - Node.js 20+ (with npm)
 - MySQL 8 and Redis 4+ (standard mode only; lite mode needs only a local SQLite file and no external services)
 
-1. Prepare the configuration file. You can start the server directly: if `config.yaml` is missing, an interactive **command-line setup wizard** runs in the terminal, asks for the run mode (standard/lite, default standard), listen address, admin credentials, and the corresponding storage settings (MySQL + Redis with connectivity checks, or a SQLite file path), writes `config.yaml`, and then continues starting. Alternatively copy `config.example.yaml` to `config.yaml` and edit it, or override with `EEROUTER_*` environment variables (`config.yaml` holds credentials and is git-ignored). Manual example:
+1. Prepare the configuration file. You can start the server directly: if `config.yaml` is missing, an interactive **command-line setup wizard** runs in the terminal, asks for the run mode (standard/lite, default lite), listen address, admin credentials, and the corresponding storage settings (MySQL + Redis with connectivity checks, or a SQLite file path), writes `config.yaml`, and then continues starting. Alternatively copy `config.example.yaml` to `config.yaml` and edit it, or override with `EEROUTER_*` environment variables (`config.yaml` holds credentials and is git-ignored). Manual example:
 
 ```yaml
 server:
@@ -275,7 +294,8 @@ The `eerouter` database and all tables are created automatically on first start.
 
 ```bash
 make deps      # go mod download + npm install
-make build     # build web/dist and backend/bin/eerouter
+make build     # build web/dist and embed it into backend/bin/eerouter
+make release   # cross-compile all platforms and package them into dist/ (VERSION=v0.1.0)
 make run       # start the server on :8011
 ```
 
@@ -283,8 +303,10 @@ Or step by step:
 
 ```bash
 cd web && npm install && npm run build && cd ..
-cd backend && go build -o bin/eerouter ./cmd/eerouter && cd ..
+make sync-web-dist
+cd backend && go build -tags webdist -o bin/eerouter ./cmd/eerouter && cd ..
 ./backend/bin/eerouter -config config.yaml
+# Add -open to launch the browser after startup; -version prints the build version
 # Or run in the background with nohup: nohup ./backend/bin/eerouter -config config.yaml > eerouter.log 2>&1 & echo $! > eerouter.pid
 ```
 

@@ -224,6 +224,25 @@ UI는 반응형이며(좁은 화면에서는 사이드바가 드로어로 접히
 
 ## 빠른 시작
 
+### 옵션 0 — 다운로드 후 바로 실행(빠른 체험에 권장)
+
+Go, Node.js, MySQL, Redis가 필요 없습니다. 사용 중인 플랫폼의 패키지를 내려받아 압축을 풀고 시작 스크립트를 실행하면 됩니다. 첫 실행 시 설정 마법사가 열리며(기본값은 로컬 SQLite를 쓰는 lite 모드), 완료되면 브라우저가 자동으로 열립니다.
+
+**한 줄 설치(Linux / macOS):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/omnishelley/eerouter/main/scripts/install.sh | sh
+cd ~/.local/share/eerouter && ./start.sh
+```
+
+**수동 다운로드**: [GitHub Releases](https://github.com/omnishelley/eerouter/releases/latest)에서 `eerouter-<버전>-<OS>-<아키텍처>.tar.gz`(Linux/macOS) 또는 `.zip`(Windows)을 내려받습니다:
+
+- **Linux / macOS**: 압축을 풀고 `./start.sh`를 실행합니다(실행 권한이 없으면 먼저 `chmod +x start.sh eerouter` 실행).
+- **Windows**: 압축을 풀고 `start.bat`을 두 번 클릭합니다.
+- **macOS에서 "개발자를 확인할 수 없음" 경고가 표시되면**: `xattr -d com.apple.quarantine ./eerouter`를 실행한 뒤 다시 시도하세요(위 설치 스크립트로 설치하면 발생하지 않습니다).
+
+> lite 모드에서는 요청/응답 캐시 기록을 제공하지 않으며 단일 인스턴스만 지원합니다. 프로덕션 환경에서는 아래의 Docker Compose(standard 모드) 또는 사전 빌드된 이미지 `ghcr.io/omnishelley/eerouter:latest`를 사용하세요. 체크섬은 각 Release의 `checksums.txt`에 게시됩니다.
+
 ### 옵션 A — Docker Compose(권장)
 
 요구 사항: Docker 및 Docker Compose v2.

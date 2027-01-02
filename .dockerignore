@@ -2,7 +2,9 @@
 reference
 web/node_modules
 web/dist
+backend/internal/webui/dist
 backend/bin
+dist
 *.log
 *.test
 coverage.out

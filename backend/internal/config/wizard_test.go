@@ -10,8 +10,8 @@ import (
 )
 
 func defaultWizardInput(password string) string {
-	// listen, mode, username, password, mysql(host,port,user,password,db), redis(host,port,password,db)
-	lines := []string{"", "", "", password, "", "", "", "", "", "", "", "", ""}
+	// mode(默认 lite), listen, username, password, sqlite path
+	lines := []string{"", "", "", password, ""}
 	return strings.Join(lines, "\n") + "\n"
 }
 
@@ -24,17 +24,17 @@ func TestRunWizardDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunWizard: %v\noutput:\n%s", err, out.String())
 	}
+	if !cfg.Lite() {
+		t.Errorf("mode = %q, want default lite", cfg.Mode)
+	}
 	if cfg.Server.Listen != ":8011" {
 		t.Errorf("listen = %q, want :8011", cfg.Server.Listen)
 	}
 	if cfg.Admin.Username != "admin" || cfg.Admin.Password != "secret123" {
 		t.Errorf("admin = %q/%q", cfg.Admin.Username, cfg.Admin.Password)
 	}
-	if cfg.MySQL.Host != "127.0.0.1" || cfg.MySQL.Port != 3306 || cfg.MySQL.User != "root" || cfg.MySQL.Database != "eerouter" {
-		t.Errorf("mysql = %+v", cfg.MySQL)
-	}
-	if cfg.Redis.Host != "127.0.0.1" || cfg.Redis.Port != 6379 || cfg.Redis.DB != 0 {
-		t.Errorf("redis = %+v", cfg.Redis)
+	if cfg.SQLite.Path != "./eerouter.db" {
+		t.Errorf("sqlite path = %q, want ./eerouter.db", cfg.SQLite.Path)
 	}
 	info, err := os.Stat(path)
 	if err != nil {
@@ -53,8 +53,8 @@ func TestRunWizardRetriesInvalidListenAndEmptyPassword(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
 
-	// 模式默认 standard; listen 无效 → 重新输入 :9000;密码留空 → 重新输入 pw;其余默认
-	input := "\nbad\n:9000\n\npw\n" + strings.Repeat("\n", 9)
+	// 模式 standard; listen 无效 → 重新输入 :9000;用户名默认, 密码 pw;其余默认
+	input := "standard\nbad\n:9000\n\npw\n" + strings.Repeat("\n", 9)
 	var out strings.Builder
 	cfg, err := RunWizard(strings.NewReader(input), &out, path, WizardHooks{})
 	if err != nil {
@@ -73,8 +73,8 @@ func TestRunWizardRetriesMySQLConnection(t *testing.T) {
 	path := filepath.Join(dir, "config.yaml")
 
 	// 管理密码 pw；MySQL 第一轮 badhost 后选择重试，第二轮全部回车；Redis 全部回车
-	// mode 默认, 用户名 默认, 密码 pw, MySQL host=badhost, 其余 MySQL 字段回车, 重试 y, 第二轮 MySQL 全回车, Redis 全回车
-	input := strings.Join([]string{"", "", "", "pw", "badhost", "", "", "", "", "y", "", "", "", "", "", "", "", "", "", ""}, "\n") + "\n"
+	// mode=standard, 用户名 默认, 密码 pw, MySQL host=badhost, 其余 MySQL 字段回车, 重试 y, 第二轮 MySQL 全回车, Redis 全回车
+	input := strings.Join([]string{"standard", "", "", "pw", "badhost", "", "", "", "", "y", "", "", "", "", "", "", "", "", "", ""}, "\n") + "\n"
 	var out strings.Builder
 	calls := 0
 	hooks := WizardHooks{

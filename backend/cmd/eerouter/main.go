@@ -2,18 +2,22 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -27,14 +31,11 @@ import (
 	"eerouter/internal/database"
 	"eerouter/internal/gateway"
 	"eerouter/internal/store"
+	"eerouter/internal/webui"
 )
 
-func envOr(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return fallback
-}
+// version is injected at build time via -ldflags "-X main.version=...".
+var version = "dev"
 
 func redisOptions(c config.RedisConfig) *redis.Options {
 	return &redis.Options{
@@ -64,9 +65,27 @@ func isTerminal(f *os.File) bool {
 func main() {
 	var configPath string
 	var forceWizard bool
-	flag.StringVar(&configPath, "config", envOr("EEROUTER_CONFIG", "config.yaml"), "path to the YAML configuration file")
+	var showVersion bool
+	var openBrowser bool
+	flag.StringVar(&configPath, "config", os.Getenv("EEROUTER_CONFIG"), "path to the YAML configuration file (default: config.yaml in the working directory, falling back to the executable directory)")
 	flag.BoolVar(&forceWizard, "wizard", false, "run the interactive configuration wizard and write the config file")
+	flag.BoolVar(&showVersion, "version", false, "print version information and exit")
+	flag.BoolVar(&openBrowser, "open", false, "open the console in the default browser after startup")
 	flag.Parse()
+
+	if showVersion {
+		fmt.Printf("eeRouter %s\n", version)
+		return
+	}
+	api.Version = version
+
+	exeDir := executableDir()
+	if configPath == "" {
+		configPath = defaultConfigPath(exeDir)
+	}
+	if abs, err := filepath.Abs(configPath); err == nil {
+		configPath = abs
+	}
 
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
@@ -97,6 +116,12 @@ func main() {
 		logger.Error("加载配置失败", "error", err)
 		os.Exit(1)
 	}
+
+	// 相对路径基于配置文件所在目录解析，这样从任意工作目录启动（例如双击
+	// 启动脚本或可执行文件）时，SQLite 数据库与前端资源仍与 config.yaml 放在一起。
+	cfgDir := filepath.Dir(configPath)
+	cfg.SQLite.Path = resolveAgainst(cfgDir, cfg.SQLite.Path)
+	cfg.Server.DistDir = resolveAgainst(cfgDir, cfg.Server.DistDir)
 
 	initCtx, cancelInit := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancelInit()
@@ -156,7 +181,7 @@ func main() {
 	root := http.NewServeMux()
 	root.Handle("/api/", adminAPI.Handler())
 	root.Handle("/v1/", gw.Mux())
-	root.Handle("/", spaHandler(cfg.Server.DistDir, logger))
+	root.Handle("/", spaHandler(selectWebFS(cfg.Server.DistDir, logger), logger))
 
 	httpServer := &http.Server{
 		Addr:              cfg.Server.Listen,
@@ -165,10 +190,24 @@ func main() {
 		IdleTimeout:       120 * time.Second,
 	}
 
+	ln, err := net.Listen("tcp", cfg.Server.Listen)
+	if err != nil {
+		logger.Error("监听端口失败", "listen", cfg.Server.Listen, "error", err)
+		os.Exit(1)
+	}
+	accessURL := localURL(ln.Addr())
+	logger.Info("eeRouter 已启动", "version", version, "listen", ln.Addr().String(), "url", accessURL, "config", cfg.SourcePath)
+	if openBrowser {
+		go func() {
+			if err := openInBrowser(accessURL); err != nil {
+				logger.Warn("无法自动打开浏览器，请手动访问", "url", accessURL, "error", err)
+			}
+		}()
+	}
+
 	serveErr := make(chan error, 1)
 	go func() {
-		logger.Info("eeRouter 已启动", "listen", cfg.Server.Listen, "config", cfg.SourcePath)
-		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := httpServer.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serveErr <- err
 		}
 		close(serveErr)
@@ -204,16 +243,101 @@ func main() {
 	logger.Info("eeRouter 已停止")
 }
 
-// spaHandler serves the built Vue application from distDir and falls back to
-// index.html for client-side routes. Missing builds return a helpful page.
-func spaHandler(distDir string, logger *slog.Logger) http.Handler {
-	abs, err := filepath.Abs(distDir)
+// executableDir returns the directory containing the running binary, with
+// symlinks resolved, or "" when it cannot be determined.
+func executableDir() string {
+	exe, err := os.Executable()
 	if err != nil {
-		abs = distDir
+		return ""
 	}
-	fs := http.Dir(abs)
-	fileServer := http.FileServer(fs)
-	indexPath := filepath.Join(abs, "index.html")
+	if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+		exe = resolved
+	}
+	return filepath.Dir(exe)
+}
+
+// defaultConfigPath prefers config.yaml in the working directory (development
+// and explicit shell usage), then falls back to config.yaml next to the binary
+// (downloaded release packages). If neither exists it returns the working
+// directory path so the configuration wizard writes there.
+func defaultConfigPath(exeDir string) string {
+	if _, err := os.Stat("config.yaml"); err == nil {
+		return "config.yaml"
+	}
+	if exeDir != "" {
+		candidate := filepath.Join(exeDir, "config.yaml")
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate
+		}
+	}
+	return "config.yaml"
+}
+
+// resolveAgainst resolves a relative path from dir (the config file's
+// directory). Absolute paths and empty values are returned unchanged.
+func resolveAgainst(dir, p string) string {
+	if p == "" || dir == "" || filepath.IsAbs(p) {
+		return p
+	}
+	return filepath.Join(dir, p)
+}
+
+// localURL turns a listener address into a browsable URL, replacing
+// unspecified hosts with the loopback interface.
+func localURL(addr net.Addr) string {
+	host, port, err := net.SplitHostPort(addr.String())
+	if err != nil {
+		return "http://127.0.0.1:8011"
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port)
+}
+
+// openInBrowser opens url with the platform's default browser.
+func openInBrowser(url string) error {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	case "darwin":
+		cmd = exec.Command("open", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	return cmd.Start()
+}
+
+// selectWebFS picks the frontend source: an explicit server.dist_dir on disk
+// (development or custom builds) takes precedence, otherwise the assets
+// embedded at build time with -tags webdist are used.
+func selectWebFS(distDir string, logger *slog.Logger) fs.FS {
+	if distDir != "" {
+		abs, err := filepath.Abs(distDir)
+		if err != nil {
+			abs = distDir
+		}
+		if info, statErr := os.Stat(filepath.Join(abs, "index.html")); statErr == nil && !info.IsDir() {
+			logger.Info("使用磁盘前端资源", "dist_dir", abs)
+			return os.DirFS(abs)
+		}
+	}
+	if embedded := webui.Dist(); embedded != nil {
+		logger.Info("使用内嵌前端资源")
+		return embedded
+	}
+	logger.Warn("未找到前端构建产物，管理控制台不可用", "dist_dir", distDir)
+	return nil
+}
+
+// spaHandler serves the built Vue application from webFS and falls back to
+// index.html for client-side routes. A nil webFS returns a helpful page.
+func spaHandler(webFS fs.FS, logger *slog.Logger) http.Handler {
+	var fileServer http.Handler
+	if webFS != nil {
+		fileServer = http.FileServerFS(webFS)
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
@@ -224,43 +348,63 @@ func spaHandler(distDir string, logger *slog.Logger) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		if f, err := fs.Open(p); err == nil {
-			st, serr := f.Stat()
-			f.Close()
-			if serr == nil && !st.IsDir() {
-				if strings.HasPrefix(p, "/assets/") {
-					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-				} else {
-					// HTML must be revalidated so a new deployment's hashed
-					// assets are picked up immediately.
-					w.Header().Set("Cache-Control", "no-cache")
-				}
+		if fileServer == nil {
+			serveMissingWebUI(w)
+			return
+		}
+		name := strings.TrimPrefix(p, "/")
+		if name == "" {
+			name = "index.html"
+		}
+		if info, err := fs.Stat(webFS, name); err == nil {
+			if !info.IsDir() {
+				setWebCacheHeaders(w, p)
 				fileServer.ServeHTTP(w, r)
 				return
 			}
-			if serr == nil && st.IsDir() {
-				if idx, ierr := fs.Open(path.Join(p, "index.html")); ierr == nil {
-					idx.Close()
-					w.Header().Set("Cache-Control", "no-cache")
-					fileServer.ServeHTTP(w, r)
-					return
-				}
+			if idxInfo, ierr := fs.Stat(webFS, path.Join(name, "index.html")); ierr == nil && !idxInfo.IsDir() {
+				setWebCacheHeaders(w, p)
+				fileServer.ServeHTTP(w, r)
+				return
 			}
 		}
-		if _, statErr := os.Stat(indexPath); statErr != nil {
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = fmt.Fprintf(w, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>eeRouter</title></head>
+		// SPA fallback: serve the root index.html for client-side routes.
+		// http.FileServer redirects any path ending in /index.html, so serve
+		// the content directly instead of rewriting the request path.
+		serveIndexHTML(w, r, webFS)
+	})
+}
+
+func serveIndexHTML(w http.ResponseWriter, r *http.Request, webFS fs.FS) {
+	data, err := fs.ReadFile(webFS, "index.html")
+	if err != nil {
+		serveMissingWebUI(w)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(data))
+}
+
+func setWebCacheHeaders(w http.ResponseWriter, p string) {
+	if strings.HasPrefix(p, "/assets/") {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		// HTML must be revalidated so a new deployment's hashed assets are
+		// picked up immediately.
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+}
+
+func serveMissingWebUI(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusNotFound)
+	_, _ = fmt.Fprint(w, `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>eeRouter</title></head>
 <body style="font-family:system-ui,sans-serif;padding:48px;max-width:720px;margin:auto;line-height:1.7">
 <h2>eeRouter 后端已启动，前端尚未构建</h2>
 <p>请在项目根目录执行：</p>
-<pre style="background:#f4f4f2;padding:16px;border-radius:8px">cd web &amp;&amp; npm install &amp;&amp; npm run build</pre>
-<p>然后刷新本页面。开发模式可运行 <code>npm run dev</code>（默认代理到 8011 端口）。</p>
+<pre style="background:#f4f4f2;padding:16px;border-radius:8px">make build</pre>
+<p>该命令会构建前端并内嵌进可执行文件；开发模式可运行 <code>npm run dev</code>（默认代理到 8011 端口）。</p>
 <p style="color:#777">管理 API 位于 <code>/api</code>，模型网关位于 <code>/v1</code>。</p>
 </body></html>`)
-			return
-		}
-		w.Header().Set("Cache-Control", "no-cache")
-		http.ServeFile(w, r, indexPath)
-	})
 }

@@ -24,8 +24,11 @@ import (
 const (
 	cookieName  = "ee_session"
 	sessionUser = "user"
-	appVersion  = "0.1.0"
 )
+
+// Version is reported by the health and system-info endpoints. main sets it
+// from the build-time ldflags value so the API matches the binary version.
+var Version = "0.1.0"
 
 type ctxKey int
 
@@ -223,7 +226,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, status, map[string]any{
 			"status": label, "mode": config.ModeLite, "sqlite": dbOK, "mysql": false, "redis": false,
-			"version": appVersion, "time": time.Now().UTC(),
+			"version": Version, "time": time.Now().UTC(),
 		})
 		return
 	}
@@ -234,7 +237,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, status, map[string]any{
 		"status": label, "mode": config.ModeStandard, "mysql": dbOK, "redis": redisOK,
-		"version": appVersion, "time": time.Now().UTC(),
+		"version": Version, "time": time.Now().UTC(),
 	})
 }
 
@@ -262,7 +265,7 @@ func (s *Server) baseURL(r *http.Request) string {
 func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 	base := s.baseURL(r)
 	info := map[string]any{
-		"version":            appVersion,
+		"version":            Version,
 		"mode":               s.cfg.Mode,
 		"public_base_url":    base,
 		"openai_base_url":    base + "/v1",

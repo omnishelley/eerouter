@@ -208,6 +208,25 @@ eeRouter 是一个可自托管的企业级 AI 路由网关与管理控制台，�
 
 ## 快速开始
 
+### 方式 0 —— 下载即用（推荐快速体验）
+
+无需安装 Go、Node.js、MySQL 或 Redis：下载对应平台的可执行包，解压后运行启动脚本即可。首次启动会进入配置向导（默认 lite 模式，使用本地 SQLite 文件），完成后自动打开浏览器。
+
+**Linux / macOS 一键安装：**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/omnishelley/eerouter/main/scripts/install.sh | sh
+cd ~/.local/share/eerouter && ./start.sh
+```
+
+**手动下载**：前往 [GitHub Releases](https://github.com/omnishelley/eerouter/releases/latest) 下载 `eerouter-<版本>-<系统>-<架构>.tar.gz`（Linux/macOS）或 `.zip`（Windows）：
+
+- **Linux / macOS**：解压后运行 `./start.sh`（若提示权限不足，先执行 `chmod +x start.sh eerouter`）。
+- **Windows**：解压后双击 `start.bat`。
+- **macOS 提示“无法验证开发者”**：执行 `xattr -d com.apple.quarantine ./eerouter` 后重试（通过上面的安装脚本下载不会触发该限制）。
+
+> lite 模式不提供请求/响应缓存记录，且仅支持单实例；生产部署请使用下方的 Docker Compose（standard 模式）或预构建镜像 `ghcr.io/omnishelley/eerouter:latest`。发布包校验值见 Release 中的 `checksums.txt`。
+
 ### 方式 A —— Docker Compose（推荐）
 
 前置条件：Docker 与 Docker Compose v2。
@@ -230,7 +249,7 @@ docker compose up -d --build
 - Node.js 20+（含 npm）
 - MySQL 8 与 Redis 4+（仅 standard 模式需要；lite 模式只需本地 SQLite 文件，无需额外依赖）
 
-1. 准备配置文件。可以直接启动，若当前目录没有 `config.yaml`，程序会在交互式终端中自动进入**命令行配置向导**，依次询问运行模式（standard/lite，默认 standard）、服务监听地址、管理员账号，以及对应模式的数据库连接信息（MySQL 与 Redis，或 SQLite 文件路径），生成 `config.yaml` 后继续启动。也可以手动复制 `config.example.yaml` 为 `config.yaml` 并编辑，或设置 `EEROUTER_*` 环境变量覆盖（`config.yaml` 含敏感凭据，已加入 `.gitignore`，不会提交）。手动配置示例：
+1. 准备配置文件。可以直接启动，若当前目录没有 `config.yaml`，程序会在交互式终端中自动进入**命令行配置向导**，依次询问运行模式（standard/lite，默认 lite）、服务监听地址、管理员账号，以及对应模式的数据库连接信息（MySQL 与 Redis，或 SQLite 文件路径），生成 `config.yaml` 后继续启动。也可以手动复制 `config.example.yaml` 为 `config.yaml` 并编辑，或设置 `EEROUTER_*` 环境变量覆盖（`config.yaml` 含敏感凭据，已加入 `.gitignore`，不会提交）。手动配置示例：
 
 ```yaml
 server:
@@ -259,7 +278,8 @@ redis:
 
 ```bash
 make deps      # go mod download + npm install
-make build     # 构建 web/dist 与 backend/bin/eerouter
+make build     # 构建 web/dist 并内嵌进 backend/bin/eerouter
+make release   # 交叉编译各平台并打包到 dist/（VERSION=v0.1.0 可指定版本号）
 make run       # 启动服务（:8011）
 ```
 
@@ -267,8 +287,10 @@ make run       # 启动服务（:8011）
 
 ```bash
 cd web && npm install && npm run build && cd ..
-cd backend && go build -o bin/eerouter ./cmd/eerouter && cd ..
+make sync-web-dist
+cd backend && go build -tags webdist -o bin/eerouter ./cmd/eerouter && cd ..
 ./backend/bin/eerouter -config config.yaml
+# 加 -open 可在启动后自动打开浏览器；-version 可查看版本号
 # 或使用 nohup 后台运行：nohup ./backend/bin/eerouter -config config.yaml > eerouter.log 2>&1 & echo $! > eerouter.pid
 ```
 

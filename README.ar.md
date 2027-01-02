@@ -224,6 +224,25 @@
 
 ## البدء السريع
 
+### الخيار 0 — التنزيل والتشغيل (موصى به للتجربة السريعة)
+
+لا يتطلب Go أو Node.js أو MySQL أو Redis: نزّل حزمة منصتك، وفك ضغطها، ثم شغّل سكربت البدء. عند أول تشغيل يظهر معالج الإعداد (الوضع lite مع ملف SQLite محلي افتراضيًا)، ثم يُفتح المتصفح تلقائيًا.
+
+**التثبيت بأمر واحد (Linux / macOS):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/omnishelley/eerouter/main/scripts/install.sh | sh
+cd ~/.local/share/eerouter && ./start.sh
+```
+
+**التنزيل اليدوي**: احصل على `eerouter-<الإصدار>-<النظام>-<المعمارية>.tar.gz` (Linux/macOS) أو `.zip` (Windows) من [GitHub Releases](https://github.com/omnishelley/eerouter/releases/latest):
+
+- **Linux / macOS**: فك الضغط ثم شغّل `./start.sh` (إذا لم يكن الملف قابلًا للتنفيذ، نفّذ أولًا `chmod +x start.sh eerouter`).
+- **Windows**: فك الضغط ثم انقر نقرًا مزدوجًا على `start.bat`.
+- **إذا ظهر تحذير macOS «تعذر التحقق من المطوّر»**: نفّذ `xattr -d com.apple.quarantine ./eerouter` ثم أعد المحاولة (التثبيت عبر السكربت أعلاه لا يتأثر بهذا القيد).
+
+> لا يوفر الوضع lite تسجيل ذاكرة التخزين المؤقت للطلبات/الردود ويدعم نسخة واحدة فقط؛ استخدم Docker Compose أدناه (الوضع standard) أو الصورة الجاهزة `ghcr.io/omnishelley/eerouter:latest` لبيئة الإنتاج. تُنشر قيم التحقق في `checksums.txt` داخل كل Release.
+
 ### الخيار A — Docker Compose (موصى به)
 
 المتطلبات: Docker وDocker Compose v2.

@@ -224,6 +224,25 @@ L'interface est adaptative (responsive) : la barre latérale se replie en un tir
 
 ## Démarrage rapide
 
+### Option 0 — Téléchargement et exécution (recommandé pour un essai rapide)
+
+Aucun prérequis Go, Node.js, MySQL ou Redis : téléchargez le paquet de votre plateforme, extrayez-le et lancez le script de démarrage. Au premier démarrage, l'assistant de configuration s'ouvre (mode lite avec fichier SQLite local par défaut), puis le navigateur s'ouvre automatiquement.
+
+**Installation en une commande (Linux / macOS) :**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/omnishelley/eerouter/main/scripts/install.sh | sh
+cd ~/.local/share/eerouter && ./start.sh
+```
+
+**Téléchargement manuel** : récupérez `eerouter-<version>-<os>-<arch>.tar.gz` (Linux/macOS) ou `.zip` (Windows) depuis [GitHub Releases](https://github.com/omnishelley/eerouter/releases/latest) :
+
+- **Linux / macOS** : extrayez puis exécutez `./start.sh` (si le fichier n'est pas exécutable, lancez d'abord `chmod +x start.sh eerouter`).
+- **Windows** : extrayez puis double-cliquez sur `start.bat`.
+- **macOS affiche « impossible de vérifier le développeur »** : exécutez `xattr -d com.apple.quarantine ./eerouter` puis réessayez (l'installation via le script ci-dessus n'est pas concernée).
+
+> Le mode lite ne fournit pas d'enregistrement du cache requête/réponse et ne prend en charge qu'une seule instance ; utilisez Docker Compose ci-dessous (mode standard) ou l'image préconstruite `ghcr.io/omnishelley/eerouter:latest` en production. Les sommes de contrôle sont publiées dans `checksums.txt` de chaque Release.
+
 ### Option A — Docker Compose (recommandé)
 
 Prérequis : Docker et Docker Compose v2.

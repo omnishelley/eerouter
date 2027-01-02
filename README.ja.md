@@ -224,6 +224,25 @@ UI はレスポンシブで（狭い画面ではサイドバーがドロワー�
 
 ## クイックスタート
 
+### オプション 0 — ダウンロードしてすぐ実行（お試しに推奨）
+
+Go・Node.js・MySQL・Redis は不要です。お使いのプラットフォーム向けパッケージをダウンロードして解凍し、起動スクリプトを実行するだけです。初回起動時は設定ウィザードが開き（既定はローカル SQLite を使う lite モード）、完了するとブラウザが自動で開きます。
+
+**ワンラインインストール（Linux / macOS）:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/omnishelley/eerouter/main/scripts/install.sh | sh
+cd ~/.local/share/eerouter && ./start.sh
+```
+
+**手動ダウンロード**: [GitHub Releases](https://github.com/omnishelley/eerouter/releases/latest) から `eerouter-<バージョン>-<OS>-<アーキテクチャ>.tar.gz`（Linux/macOS）または `.zip`（Windows）を取得します:
+
+- **Linux / macOS**: 解凍して `./start.sh` を実行します（実行権限がない場合は先に `chmod +x start.sh eerouter` を実行）。
+- **Windows**: 解凍して `start.bat` をダブルクリックします。
+- **macOS で「開発元を検証できません」と表示された場合**: `xattr -d com.apple.quarantine ./eerouter` を実行してから再試行してください（上記のインストールスクリプト経由では発生しません）。
+
+> lite モードではリクエスト/レスポンスのキャッシュ記録は提供されず、単一インスタンスのみ対応します。本番環境では下記の Docker Compose（standard モード）またはビルド済みイメージ `ghcr.io/omnishelley/eerouter:latest` を使用してください。チェックサムは各 Release の `checksums.txt` に掲載されています。
+
 ### オプション A — Docker Compose（推奨）
 
 要件: Docker と Docker Compose v2。

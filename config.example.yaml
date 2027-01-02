@@ -6,12 +6,13 @@
 # EEROUTER_LISTEN / EEROUTER_ADMIN_USERNAME / EEROUTER_ADMIN_PASSWORD / EEROUTER_PUBLIC_BASE_URL
 
 # 运行模式：
-#   standard：MySQL + Redis，支持请求/响应缓存记录与多实例共享运行态（默认）
+#   standard：MySQL + Redis，支持请求/响应缓存记录与多实例共享运行态
 #   lite    ：本地 SQLite 文件，无需 MySQL / Redis，不提供缓存记录功能；
 #             管理员会话与路由运行态（轮询游标、延迟、冷却）保存在进程内存，重启后重置
+# 配置向导默认选择 lite；本示例文件默认 standard，按需修改
 mode: "standard"
 
-# lite 模式使用的本地 SQLite 数据库文件（目录不存在时自动创建）
+# lite 模式使用的本地 SQLite 数据库文件（相对配置文件所在目录；目录不存在时自动创建）
 sqlite:
   path: "./eerouter.db"
 
@@ -21,7 +22,7 @@ server:
   # 虚拟账户展示与使用的对外地址。填 "auto" 时根据请求的 Host 自动生成；
   # 生产环境 / 反向代理后建议填写固定地址，例如 "https://router.example.com"。
   public_base_url: "auto"
-  # 前端构建产物目录（相对启动目录）
+  # 前端构建产物目录（相对配置文件所在目录）；目录下没有 index.html 时使用内嵌在二进制中的前端资源
   dist_dir: "./web/dist"
   # 统计按天聚合时使用的时区偏移（小时），默认东八区
   stats_utc_offset_hours: 8

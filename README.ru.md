@@ -224,6 +224,25 @@ match filters → write to Redis queue (SET EX + ZSET index) → periodic/manual
 
 ## Быстрый старт
 
+### Вариант 0 — Скачать и запустить (рекомендуется для быстрого знакомства)
+
+Не требуются Go, Node.js, MySQL или Redis: скачайте пакет для своей платформы, распакуйте и запустите скрипт. При первом запуске откроется мастер настройки (по умолчанию режим lite с локальным файлом SQLite), после чего браузер откроется автоматически.
+
+**Установка одной командой (Linux / macOS):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/omnishelley/eerouter/main/scripts/install.sh | sh
+cd ~/.local/share/eerouter && ./start.sh
+```
+
+**Ручная загрузка**: скачайте `eerouter-<версия>-<ос>-<архитектура>.tar.gz` (Linux/macOS) или `.zip` (Windows) со страницы [GitHub Releases](https://github.com/omnishelley/eerouter/releases/latest):
+
+- **Linux / macOS**: распакуйте и выполните `./start.sh` (если файл не исполняемый, сначала выполните `chmod +x start.sh eerouter`).
+- **Windows**: распакуйте и дважды щёлкните по `start.bat`.
+- **macOS сообщает «невозможно проверить разработчика»**: выполните `xattr -d com.apple.quarantine ./eerouter` и повторите (установка через скрипт выше этой проблемы не вызывает).
+
+> В режиме lite нет записи кэша запросов/ответов, и поддерживается только один экземпляр; для продакшена используйте Docker Compose ниже (режим standard) или готовый образ `ghcr.io/omnishelley/eerouter:latest`. Контрольные суммы публикуются в `checksums.txt` в каждом Release.
+
 ### Вариант A — Docker Compose (рекомендуется)
 
 Требования: Docker и Docker Compose v2.

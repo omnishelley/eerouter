@@ -46,8 +46,11 @@ func RunWizard(in io.Reader, out io.Writer, path string, hooks WizardHooks) (*Co
 	w.printf("直接回车使用方括号中的默认值；密码输入会回显在终端中。\n\n")
 
 	// --- 运行模式（第一个问题）---
+	// 默认 lite：无需任何外部服务，下载即可一键运行；需要缓存记录时再选 standard。
+	cfg.Mode = ModeLite
 	w.printf("【运行模式】\n")
-	w.printf("standard：MySQL + Redis，支持缓存记录（默认）；lite：SQLite 本地文件，无 Redis，无缓存记录功能。\n")
+	w.printf("lite：SQLite 本地文件，无需外部服务，适合一键体验与个人使用（默认）；\n")
+	w.printf("standard：MySQL + Redis，支持缓存记录，适合生产部署。\n")
 	for {
 		mode, err := w.ask("运行模式（standard/lite）", cfg.Mode)
 		if err != nil {
